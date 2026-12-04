@@ -1,10 +1,10 @@
-# dgi_compliance — HL v1.1.0
+# dgi_compliance — HL v1.2.0
 
 ## Numérotation des versions (HL)
 
 Le SFE suit une numérotation propre depuis le dossier d'homologation : **HL v1.0.0 = ancienne 5.5.2**.
 Un seul numéro vaut pour tout le SFE homologué : application (`dgi_compliance`), passerelle (`dgi_gateway`)
-et poste navigateur (`web-1.1.0`).
+et poste navigateur (`web-1.2.0`).
 
 | Version | Contenu | Décision |
 |---|---|---|
@@ -12,7 +12,7 @@ et poste navigateur (`web-1.1.0`).
 | HL v1.**x**.0 | Changement important de fonctionnalité | Proposée, validée par le responsable du produit |
 | HL v**2**.0.0 | Changement majeur | Décidée par le responsable du produit seul |
 
-Étiquettes Git : `HLv1.0.0`, `HLv1.1.0`… Notes de version : `WHATS_NEW_HL<version>.md`. Les notes de
+Étiquettes Git : `HLv1.0.0`, `HLv1.1.0`, `HLv1.2.0`… Notes de version : `WHATS_NEW_HL<version>.md`. Les notes de
 l'ancienne numérotation (`WHATS_NEW_1.4.md` à `WHATS_NEW_5.5.2.md`) et les guides de la v5.0.5 sont rangés dans
 `docs/historique/`.
 
@@ -48,5 +48,9 @@ groupes A à S, T à Z réservés, hors champ en groupe S (5.5) ; 5.5.2 = **HL v
 - données client figées à la normalisation ; contrôle du droit de lecture sur le contexte d'impression ;
   avertissement si le Seller NIF diffère du NIF de la société.
 
-Documents : `WHATS_NEW_HL1.1.0.md`, `WHATS_NEW_HL1.0.0.md` ; déploiement : `INSTALL_FRAPPE_CLOUD.md`,
+**HL v1.2.0** (`WHATS_NEW_HL1.2.0.md`) : annulation manuelle d'une normalisation en cours, sur l'e-MCF (CANCEL) comme
+sur le MCF (38h C, par le poste), enregistrée sur l'opération, au journal des événements et au journal des échanges ;
+relance de la facture sur l'autre canal à partir de cet enregistrement (DGI Fiscal Manager).
+
+Documents : `WHATS_NEW_HL1.2.0.md`, `WHATS_NEW_HL1.1.0.md`, `WHATS_NEW_HL1.0.0.md` ; déploiement : `INSTALL_FRAPPE_CLOUD.md`,
 `GUIDE_DEPLOIEMENT_GIT_FRAPPE.md` ; historique : `docs/historique/`.

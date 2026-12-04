@@ -15,7 +15,7 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import now_datetime
 
 from dgi_compliance.fiscal import mcf_format as F
-from dgi_compliance.fiscal.router import CHANNEL_EMCF, CHANNEL_MCF, FISCAL_ROLES, other_channel
+from dgi_compliance.fiscal.router import CHANNEL_EMCF, CHANNEL_MCF, FISCAL_ROLES
 
 DEVICE = "DGI MCF Device"
 VALIDATABLE = ("Detecte", "Declare", "A revalider")
@@ -241,25 +241,10 @@ def record_connectivity(nid: str, result: dict, gateway: str | None, by: str) ->
 @frappe.whitelist(methods=["POST"])
 def reroute_rejected(operation: str) -> dict:
     """A DGI Fiscal Manager sends a REJECTED operation to the other channel (the refusal proves that the
-    invoice was not fiscalized). Only drafts not normalized, without any active operation."""
-    from dgi_compliance.edef.tasks import normalize_invoice
-    from dgi_compliance.fiscal.operations import active_operation
+    invoice was not fiscalized). Kept for the existing buttons: same rules as the relaunch after a manual
+    cancellation (fiscal.cancellation.relaunch_on_channel)."""
+    from dgi_compliance.fiscal.cancellation import relaunch_on_channel
     frappe.only_for(FISCAL_ROLES)
-    op = frappe.get_doc("DGI Fiscal Operation", operation)
-    if op.status != "Rejected":
+    if frappe.db.get_value("DGI Fiscal Operation", operation, "status") != "Rejected":
         frappe.throw(_("Seule une operation refusee peut etre renvoyee sur l'autre canal."))
-    doc = frappe.get_doc("Sales Invoice", op.sales_invoice)
-    if doc.docstatus != 0 or doc.get("custom_dgi_status") == "Normalized":
-        frappe.throw(_("La facture {0} n'est plus un brouillon a normaliser.").format(doc.name))
-    if active_operation(doc.name):
-        frappe.throw(_("La facture {0} a deja une operation en cours.").format(doc.name))
-    target = other_channel(op.channel or CHANNEL_MCF)
-    frappe.flags.dgi_force_channel = target
-    try:
-        res = normalize_invoice(doc)
-    finally:
-        frappe.flags.dgi_force_channel = None
-    from dgi_compliance.gateway.events import log_event
-    log_event(None, "RENVOI_MANUEL", _("{0} refusee sur {1} : facture {2} renvoyee sur {3} par {4}.").format(
-        op.name, op.channel, doc.name, target, frappe.session.user), level="Alerte", point_of_sale=op.point_of_sale)
-    return res or {"ok": True}
+    return relaunch_on_channel(operation)

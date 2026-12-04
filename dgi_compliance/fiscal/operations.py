@@ -416,6 +416,8 @@ def apply_result(gw, result: dict) -> dict:
         _check_counter(op, data, device)
         op.db_set({"status": "Normalized", "finished_at": now_datetime(), "result": stored,
                    "error_code": None, "error_message": None})
+        from dgi_compliance.fiscal.cancellation import on_mcf_result
+        on_mcf_result(op, "normalized")            # a cancellation requested too late is recorded
         _publish(op)
         return {"ok": True, "status": op.status}
 
@@ -423,10 +425,14 @@ def apply_result(gw, result: dict) -> dict:
         if op.status not in ("Leased", "Checking", "Uncertain") or not token_ok:
             return {"ok": True, "status": op.status, "ignored": _("rejet hors bail : ignore")}
         message = err.get("message") or _("Echec MCF")
+        from dgi_compliance.fiscal.cancellation import on_mcf_result
+        if on_mcf_result(op, "rejected", proven=bool(result.get("proven_not_normalized")), stored=stored,
+                         message=message):
+            return {"ok": True, "status": "Cancelled", "cancelled": True}     # manual cancellation proven
         op.db_set({"status": "Rejected", "finished_at": now_datetime(), "result": stored,
                    "error_code": err.get("code"), "error_message": message[:500]})
         new = None
-        if result.get("proven_not_normalized") and err.get("retryable"):
+        if result.get("proven_not_normalized") and err.get("retryable") and not cint(op.get("cancel_requested")):
             new = _requeue(op, message)
         if not new:
             _invoice_error(op, message)

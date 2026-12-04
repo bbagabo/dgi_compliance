@@ -7,7 +7,8 @@ from frappe.utils import now_datetime
 LEVELS = ("Info", "Alerte", "Critique")
 
 
-def log_event(gateway, code, message, *, level="Info", details=None, point_of_sale=None, device=None):
+def log_event(gateway, code, message, *, level="Info", details=None, point_of_sale=None, device=None,
+              invoice=None, operation=None):
     try:
         if gateway and not point_of_sale:
             point_of_sale, device = frappe.db.get_value("DGI Gateway", gateway, ["point_of_sale", "mcf_device"]) or (None, None)
@@ -15,6 +16,8 @@ def log_event(gateway, code, message, *, level="Info", details=None, point_of_sa
             "doctype": "DGI Gateway Event",
             "gateway": gateway if gateway and frappe.db.exists("DGI Gateway", gateway) else None,
             "point_of_sale": point_of_sale, "mcf_device": device,
+            "sales_invoice": invoice if invoice and frappe.db.exists("Sales Invoice", invoice) else None,
+            "fiscal_operation": operation if operation and frappe.db.exists("DGI Fiscal Operation", operation) else None,
             "event_code": (code or "INFO")[:60], "level": level if level in LEVELS else "Info",
             "message": (message or "")[:1000], "occurred_on": now_datetime(),
             "details": json.dumps(details or {}, ensure_ascii=False, default=str)[:20000],

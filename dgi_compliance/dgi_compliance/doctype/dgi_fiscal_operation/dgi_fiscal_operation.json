@@ -36,7 +36,7 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "description": "Queued : en file pour le MCF. Pending : demande e-MCF creee, pas encore confirmee. Leased : prise par le poste. Checking : rapprochement C1h. Uncertain : on ne sait pas si la DGI l'a enregistree. Cancelled : retiree avant envoi ou demande abandonnee."
+   "description": "Queued : en file pour le MCF. Pending : demande e-MCF creee, pas encore confirmee. Leased : prise par le poste. Checking : rapprochement C1h. Uncertain : on ne sait pas si la DGI l'a enregistree. Cancelled : retiree avant envoi, demande abandonnee ou annulee a la main (code ANNULATION_MANUELLE, relance possible sur l'autre canal)."
   },
   {
    "fieldname": "channel",
@@ -191,6 +191,58 @@
    "fieldtype": "Small Text",
    "label": "Cause du secours",
    "read_only": 1
+  },
+  {
+   "fieldname": "sb_cancel",
+   "fieldtype": "Section Break",
+   "label": "Annulation manuelle",
+   "collapsible": 1,
+   "depends_on": "eval:doc.cancel_requested || doc.relaunched_operation"
+  },
+  {
+   "fieldname": "cancel_requested",
+   "fieldtype": "Check",
+   "label": "Annulation demandee",
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "cancel_requested_by",
+   "fieldtype": "Link",
+   "label": "Demandee par",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancel_requested_at",
+   "fieldtype": "Datetime",
+   "label": "Demandee le",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cb_cancel",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cancel_reason",
+   "fieldtype": "Small Text",
+   "label": "Motif",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancel_proof",
+   "fieldtype": "Small Text",
+   "label": "Preuve de non-normalisation",
+   "read_only": 1,
+   "description": "e-MCF : annulation acceptee, ou demande jamais confirmee. MCF : retiree de la file, ou rapprochement C1h sans normalisation (facture ouverte annulee par 38h C)."
+  },
+  {
+   "fieldname": "relaunched_operation",
+   "fieldtype": "Link",
+   "label": "Relancee par l'operation",
+   "options": "DGI Fiscal Operation",
+   "read_only": 1,
+   "description": "Tentative creee sur l'autre canal a partir de cette annulation (regle RENVOI_MANUEL)."
   },
   {
    "fieldname": "sb_routing",

@@ -2,14 +2,17 @@ app_name = "dgi_compliance"
 app_title = "DGI Compliance"
 app_publisher = "Helosystemes"
 app_description = "DGI RDC e-MCF / facture normalisee pour ERPNext v16 (application independante, upgrade-safe)"
-app_version = "1.1.0"
+app_version = "1.2.0"
 app_license = "MIT"
 required_apps = ["erpnext"]
 
 # --- Form scripts (normalize button, defaults) ---
 doctype_js = {
-    "Sales Invoice": "public/js/sales_invoice.js",
+    "Sales Invoice": ["public/js/sales_invoice.js", "public/js/dgi_cancellation.js"],
     "Sales Order": "public/js/sales_order.js",
+    # manual cancellation of a normalization and relaunch on the other channel (fiscal.cancellation)
+    "DGI Fiscal Operation": "public/js/dgi_cancellation.js",
+    "DGI Gateway Event": "public/js/dgi_cancellation.js",
 }
 
 # --- Document events on Sales Invoice (no core change) ---

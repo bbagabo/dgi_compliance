@@ -2,11 +2,20 @@ frappe.ui.form.on("DGI Fiscal Operation", {
     refresh(frm) {
         const colors = { Queued: "blue", Pending: "blue", Leased: "orange", Uncertain: "red", Checking: "orange", Normalized: "green",
                          Rejected: "red", Cancelled: "gray", Dispute: "red", Done: "green" };
-        frm.page.set_indicator(__(frm.doc.status), colors[frm.doc.status] || "gray");
-        if (frm.doc.status === "Queued") {
-            frm.add_custom_button(__("Annuler (avant traitement)"), () => frappe.call({
-                method: "dgi_compliance.fiscal.api.cancel_queued", args: { operation: frm.doc.name },
-                callback: () => frm.reload_doc() }));
+        const waiting_cancel = frm.doc.cancel_requested && frm.doc.status !== "Cancelled";
+        frm.page.set_indicator(waiting_cancel ? __("Annulation demandee") : __(frm.doc.status),
+            waiting_cancel ? "orange" : (colors[frm.doc.status] || "gray"));
+        // Manual cancellation of the normalization in progress, e-MCF or MCF (fiscal.cancellation)
+        if (["Pending", "Queued", "Leased", "Uncertain", "Checking"].includes(frm.doc.status) && !frm.doc.cancel_requested
+                && frm.doc.sales_invoice && frm.doc.op_type !== "RESYNC") {
+            frm.add_custom_button(__("Annuler la normalisation"), () => dgi_cancel_normalization(frm.doc.sales_invoice,
+                frm.doc.channel, () => frm.reload_doc()));
+        }
+        if (frm.doc.status === "Cancelled" && frm.doc.error_code === "ANNULATION_MANUELLE" && !frm.doc.relaunched_operation
+                && frm.doc.sales_invoice && frappe.user.has_role(["DGI Fiscal Manager", "System Manager"])) {
+            const target = frm.doc.channel === "MCF" ? "e-MCF" : "MCF";
+            frm.add_custom_button(__("Relancer sur {0}", [target]), () => dgi_relaunch_on_channel(frm.doc.name,
+                frm.doc.channel, () => frm.reload_doc()));
         }
         if (frm.doc.status === "Rejected" && frappe.user.has_role(["DGI Fiscal Manager", "System Manager"])) {
             const other = frm.doc.channel === "MCF" ? "e-MCF" : "MCF";
@@ -30,3 +39,4 @@ frappe.ui.form.on("DGI Fiscal Operation", {
         }
     },
 });
+

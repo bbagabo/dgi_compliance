@@ -92,6 +92,26 @@ frappe.ui.form.on("Sales Invoice", {
             }, __("DGI"));
         }
 
+        // --- Manual cancellation of the normalization in progress (e-MCF or MCF) / relaunch on the other channel ---
+        if (frm.doc.docstatus === 0 && !frm.is_new() && frm.doc.custom_dgi_status !== "Normalized"
+                && (frm.doc.custom_dgi_operation || frm.doc.custom_dgi_uid)) {
+            frappe.call({ method: "dgi_compliance.fiscal.cancellation.cancellation_info", args: { invoice: frm.doc.name },
+                callback: (r) => {
+                    const m = r.message || {};
+                    if (m.cancel && m.cancel.allowed && !m.cancel.requested) {
+                        frm.add_custom_button(__("Annuler la normalisation en cours"), () =>
+                            dgi_cancel_normalization(frm.doc.name, m.cancel.channel, () => frm.reload_doc()), __("DGI"));
+                    } else if (m.cancel && m.cancel.requested) {
+                        frm.dashboard.add_comment(__("Annulation de la normalisation demandee au MCF (operation {0}) : en attente du poste.",
+                            [m.cancel.operation]), "orange", true);
+                    }
+                    if (m.relaunch && m.relaunch.allowed) {
+                        frm.add_custom_button(__("Relancer sur {0}", [m.relaunch.target]), () =>
+                            dgi_relaunch_on_channel(m.relaunch.operation, m.relaunch.channel, () => frm.reload_doc()), __("DGI"));
+                    }
+                } });
+        }
+
         // --- HL2: live update while the MCF operation is processed by the site gateway ---
         if (!frm.__dgi_rt) {
             frm.__dgi_rt = true;
