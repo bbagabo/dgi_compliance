@@ -13,7 +13,7 @@
    "fieldtype": "Select",
    "reqd": 1,
    "in_list_view": 1,
-   "options": "D - Item Type / Tax Group\nE - Prepayment / Item Type\nF - Credit Nature / Item Type",
+   "options": "D - Item Type / Tax Group\nE - Prepayment / Item Type\nF - Credit Nature / Item Type\nH - Invoice Type / Tax Group",
    "description": "Choisit la combinaison de regles. Les colonnes pertinentes s'affichent en dessous."
   },
   {
@@ -65,7 +65,7 @@
    "options": "Any\nFV\nFT\nFA\nEV\nET\nEA",
    "default": "Any",
    "in_list_view": 1,
-   "depends_on": "eval:doc.matrix_type=='E - Prepayment / Item Type'"
+   "depends_on": "eval:['E - Prepayment / Item Type','H - Invoice Type / Tax Group'].includes(doc.matrix_type)"
   },
   {
    "fieldname": "cb_2",
@@ -86,7 +86,7 @@
    "fieldtype": "Select",
    "options": "Any\nA\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK\nL\nM\nN\nO\nP\nQ\nR\nS",
    "default": "Any",
-   "depends_on": "eval:doc.matrix_type=='D - Item Type / Tax Group'"
+   "depends_on": "eval:['D - Item Type / Tax Group','H - Invoice Type / Tax Group'].includes(doc.matrix_type)"
   },
   {
    "fieldname": "credit_nature",
@@ -133,5 +133,5 @@
    "read": 1
   }
  ],
- "modified": "2026-10-20 13:00:00.000000"
+ "modified": "2026-12-04 09:00:00.000000"
 }

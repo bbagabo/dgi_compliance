@@ -2,7 +2,7 @@ app_name = "dgi_compliance"
 app_title = "DGI Compliance"
 app_publisher = "Helosystemes"
 app_description = "DGI RDC e-MCF / facture normalisee pour ERPNext v16 (application independante, upgrade-safe)"
-app_version = "1.0.0"
+app_version = "1.1.0"
 app_license = "MIT"
 required_apps = ["erpnext"]
 
@@ -13,7 +13,8 @@ doctype_js = {
 }
 
 # --- Document events on Sales Invoice (no core change) ---
-# validate: credit-note type first, VAT ceiling (optional), matrices + legal controls, currency,
+# validate: credit-note type first, export templates and line groups, VAT ceiling (optional), matrices + legal
+#           controls, currency,
 #           then the draft DGI-status manager (normalized drafts are frozen).
 # before_submit: posting gate (normalization through the e-MCF, no exception).
 # before_cancel / on_trash / before_update_after_submit: protection of normalized invoices.
@@ -23,6 +24,8 @@ doc_events = {
             # v5.4.1: FIRST - the fields written by the SFE are never taken from a form or an API call
             "dgi_compliance.edef.tasks.guard_system_fields",
             "dgi_compliance.edef.tasks.enforce_return_invoice_type",
+            # export invoice -> group E templates; computed DGI group of each line
+            "dgi_compliance.edef.tax_lines.prepare_tax_lines",
             "dgi_compliance.edef.rounding.apply_vat_ceiling",
             "dgi_compliance.edef.matrix.validate_sales_invoice",
             "dgi_compliance.edef.matrix.validate_currency",
@@ -159,6 +162,8 @@ fixtures = [
         "Item-dgi_hors_champ",
         "Sales Invoice-dgi_sequence_ref",
         "Company-dgi_rccm",
-        "Company-dgi_id_nat"
+        "Company-dgi_id_nat",
+        "Sales Invoice Item-dgi_line_tax_group",
+        "Sales Invoice-custom_dgi_client_snapshot"
     ]]]},
 ]

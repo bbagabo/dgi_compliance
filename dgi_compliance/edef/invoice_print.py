@@ -10,6 +10,7 @@ Mandatory mentions: SFE specifications fev. 2026 section 1.2.1 a-x, Protocole MC
 import json
 
 import frappe
+from frappe.model.document import Document
 from frappe.utils import flt, formatdate, format_time, format_datetime, strip_html
 
 from dgi_compliance.dgi_compliance.doctype.dgi_compliance_settings.dgi_compliance_settings import get_settings
@@ -66,6 +67,16 @@ def _is_foreign(doc):
 
 # --------------------------------------------------------------------------- #
 
+def _printed_seller_nif(doc, settings):
+    """NIF sent to the DGI: the one of the stored request once normalized, else the one the request would carry
+    (same rule as the e-MCF request: the settings NIF only on a single-company site)."""
+    request = _response(doc).get("request")
+    if isinstance(request, dict) and request.get("nif"):
+        return str(request.get("nif")).strip()
+    from dgi_compliance.edef.mapper import _seller_nif
+    return (_seller_nif(doc, settings) or "").strip()
+
+
 def company_block(doc, settings):
     c = frappe.get_cached_doc("Company", doc.company)
     address_html = doc.get("company_address_display")
@@ -81,7 +92,7 @@ def company_block(doc, settings):
         "address": _lines_text(address_html),
         "email": c.get("email") or "",
         "phone": c.get("phone_no") or "",
-        "nif": (settings.default_nif or c.get("tax_id") or "").strip(),
+        "nif": _printed_seller_nif(doc, settings),
         "rccm": c.get("dgi_rccm") or "",
         "id_nat": c.get("dgi_id_nat") or "",
         "isf": (settings.isf or "").strip(),
@@ -137,13 +148,40 @@ def pos_block(doc, settings):
     }
 
 
-def client_block(doc, settings):
+def client_snapshot(doc, settings=None) -> dict:
+    """Client data printed on the invoice but kept on other records (customer, address). Frozen on the invoice
+    when the DGI returns the security elements, so that a duplicate prints what the original printed."""
     from dgi_compliance.edef.mapper import _client_dgi_type
-    ctype = _client_dgi_type(doc, settings) or ""
-    country, city = "", ""
+    settings = settings or get_settings()
+    city = country = ""
     if doc.get("customer_address"):
-        a = frappe.db.get_value("Address", doc.customer_address, ["city", "country"], as_dict=True) or {}
+        a = frappe.db.get_value("Address", doc.get("customer_address"), ["city", "country"], as_dict=True) or {}
         city, country = a.get("city") or "", a.get("country") or ""
+    return {
+        "type_code": _client_dgi_type(doc, settings) or "",
+        "registration": (frappe.db.get_value("Customer", doc.get("customer"), "dgi_registration_no")
+                         if doc.get("customer") else "") or "",
+        "city": city,
+        "country": country,
+    }
+
+
+def client_snapshot_json(doc, settings=None) -> str:
+    return json.dumps(client_snapshot(doc, settings), ensure_ascii=False, sort_keys=True)
+
+
+def _stored_client_snapshot(doc) -> dict | None:
+    try:
+        data = json.loads(doc.get("custom_dgi_client_snapshot") or "null")
+    except (TypeError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def client_block(doc, settings):
+    snap = _stored_client_snapshot(doc) or client_snapshot(doc, settings)
+    ctype = snap.get("type_code") or ""
+    city, country = snap.get("city") or "", snap.get("country") or ""
     return {
         "code": doc.get("customer") or "",
         "name": doc.get("customer_name") or doc.get("customer") or "",
@@ -156,8 +194,7 @@ def client_block(doc, settings):
         "phone": doc.get("contact_mobile") or "",
         "email": doc.get("contact_email") or "",
         "nif": doc.get("tax_id") or "",
-        "registration": (frappe.db.get_value("Customer", doc.customer, "dgi_registration_no")
-                         if doc.get("customer") else "") or "",
+        "registration": snap.get("registration") or "",
     }
 
 
@@ -321,9 +358,14 @@ def _rate_text(rate):
 
 @frappe.whitelist()
 def dgi_invoice_context(doc):
-    """Single Jinja entry point used by the print format."""
-    if isinstance(doc, str):
-        doc = frappe.get_doc("Sales Invoice", doc)
+    """Single Jinja entry point used by the print format.
+
+    Called through the API with an invoice name, the caller must be allowed to read that invoice (the print
+    format passes the document itself, already checked by the print view)."""
+    if not isinstance(doc, Document):
+        name = doc.get("name") if isinstance(doc, dict) else doc
+        doc = frappe.get_doc("Sales Invoice", name)
+        doc.check_permission("read")
     settings = get_settings()
     from dgi_compliance.edef.mapper import _invoice_type, credit_reference
     from dgi_compliance.edef.payments import resolve_payment_lines

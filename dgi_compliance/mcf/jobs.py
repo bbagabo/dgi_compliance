@@ -69,6 +69,7 @@ def apply_mcf_result(job, data: dict) -> dict:
         frappe.throw(_("Resultat MCF: FN '{0}' ne correspond pas a la facture {1}.")
                      .format(data.get("fn"), doc.name))
 
+    from dgi_compliance.edef.invoice_print import client_snapshot_json
     dtr = str(data["dt"]).strip()
     try:
         dt_fmt = datetime.strptime(dtr, "%Y%m%d%H%M%S").strftime("%d/%m/%Y %H:%M:%S")
@@ -86,6 +87,7 @@ def apply_mcf_result(job, data: dict) -> dict:
         "custom_dgi_qr_code": qr,
         "custom_dgi_qr_image": make_qr_data_uri(qr),
         "custom_dgi_error": None,
+        "custom_dgi_client_snapshot": client_snapshot_json(doc),
     }, update_modified=False)
     # v5.4.0: sequential reference of the point de vente (v4 agent path)
     from dgi_compliance.fiscal.sequence import assign_when_committed

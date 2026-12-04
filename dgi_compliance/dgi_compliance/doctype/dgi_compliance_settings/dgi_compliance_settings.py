@@ -47,6 +47,24 @@ class DGIComplianceSettings(Document):
                             indicator="orange", title=_("Securite"))
         self._validate_tax_group_map()
         self._validate_homologation()
+        self._warn_seller_nif()
+
+    def _warn_seller_nif(self):
+        """The Seller NIF of the settings is the one sent to the DGI and printed on a single-company site: say so
+        when it differs from the NIF (Tax ID) of the company."""
+        nif = (self.default_nif or "").strip()
+        if not nif:
+            return
+        companies = frappe.get_all("Company", fields=["name", "tax_id"], limit=2)
+        if len(companies) != 1:
+            return
+        company_nif = (companies[0].tax_id or "").strip()
+        if company_nif and company_nif.replace(" ", "").upper() != nif.replace(" ", "").upper():
+            frappe.msgprint(
+                _("Seller NIF (default) {0} differe du NIF de la societe {1} ({2}). C'est le Seller NIF qui est "
+                  "transmis a la DGI et imprime sur les factures : corrigez l'un ou l'autre.").format(
+                    nif, companies[0].name, company_nif),
+                indicator="orange", title=_("NIF du vendeur"))
 
     def _validate_homologation(self):
         """v5.5.1 - homologated scope (Note de service n°01/220, VI.2): normalized letters and types."""

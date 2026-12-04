@@ -45,7 +45,7 @@ FISCAL_FIELDS = (
     "custom_dgi_nim", "custom_dgi_datetime", "custom_dgi_qr_code", "custom_dgi_qr_image",
     "custom_dgi_response", "custom_dgi_normalized_on", "custom_dgi_operator",
     "custom_dgi_operator_name", "custom_dgi_payload_hash", "dgi_invoice_type",
-    "dgi_point_of_sale", "custom_dgi_channel", "custom_dgi_operation",
+    "dgi_point_of_sale", "custom_dgi_channel", "custom_dgi_operation", "custom_dgi_client_snapshot",
 )
 _RESULT_FIELDS = ("custom_dgi_uid", "custom_dgi_code_def", "custom_dgi_counters", "custom_dgi_nim",
                   "custom_dgi_datetime", "custom_dgi_qr_code", "custom_dgi_qr_image",
@@ -107,6 +107,11 @@ def _commit():
 
 def _set(doc, values):
     doc.db_set(values, update_modified=False)
+
+
+def _client_snapshot_json(doc, settings=None):
+    from dgi_compliance.edef.invoice_print import client_snapshot_json
+    return client_snapshot_json(doc, settings)
 
 
 def _is_normalized(doc):
@@ -747,6 +752,7 @@ def _normalize_emcf(doc, settings):
         "custom_dgi_payload_hash": payload_hash(dto),
         "custom_dgi_response": json.dumps({"request": dto, "invoice": resp, "confirm": cdata},
                                           ensure_ascii=False, default=str),
+        "custom_dgi_client_snapshot": _client_snapshot_json(doc, settings),
     })
     # v5.4.0: sequential reference of the point de vente, given as soon as the security elements are committed
     from dgi_compliance.fiscal.sequence import assign_when_committed

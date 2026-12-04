@@ -134,6 +134,14 @@ frappe.ui.form.on("DGI Compliance Settings", {
                 });
         }, grp);
 
+        // ----- Tax set-up: tax categories, templates per group, matrix H (System Manager) -----
+        if (frappe.user.has_role("System Manager")) {
+            frm.add_custom_button(__("Nettoyer les categories de taxe"), () => dgi_tax_category_cleanup(), grp);
+            frm.add_custom_button(__("Creer les modeles par groupe"), () => dgi_group_templates(frm), grp);
+        }
+        frm.add_custom_button(__("Matrice H (type de facture x groupe)"), () =>
+            frappe.set_route("List", "DGI Validation Matrix", { matrix_type: "H - Invoice Type / Tax Group" }), grp);
+
         // ----- Logs -----
         frm.add_custom_button(__("Purger les logs DGI"), () => {
             frappe.confirm(__("Supprimer les DGI Exchange Log plus anciens que la retention configuree ?"), () => {
@@ -271,3 +279,115 @@ async function dgi_show_mcf(read) {
     d.show();
 }
 
+
+
+// ---------------------------------------------------------------------------- tax set-up tools
+// "Nettoyer les categories de taxe": preview first, then confirmation (edef.tax_setup).
+function dgi_tax_category_cleanup() {
+    const esc = frappe.utils.escape_html;
+    const M = "dgi_compliance.edef.tax_setup.";
+    const list = (items) => items.length ? "<ul>" + items.map((x) => `<li>${x}</li>`).join("") + "</ul>" : "";
+    const render = (p) => {
+        const parts = [];
+        parts.push(`<p><b>${__("Categorie principale")}</b> : ${esc(p.main_category || "-")} — ${__("ses lignes dans l'onglet Taxe des articles sont gardees (categorie videe) ; sur un article qui en a une, les lignes des autres categories sont supprimees.")}</p>`);
+        parts.push(`<p><b>${__("Fiches dont la categorie sera videe")}</b></p>` + (list((p.records || []).map((r) =>
+            `${esc(r.label)} : ${r.count} — ${esc(r.names.join(", "))}${r.count > r.names.length ? " ..." : ""}`)) || `<p>${__("Aucune")}</p>`));
+        const it = p.item_tax || {};
+        parts.push(`<p><b>${__("Onglet Taxe des articles et groupes d'articles")}</b> : ${it.clear || 0} ${__("ligne(s) videe(s)")}, ${it.delete_count || 0} ${__("ligne(s) supprimee(s)")}</p>`
+            + list((it.delete || []).slice(0, 30).map((d) => `${__("supprimee")} : ${esc(d.parent)} — ${esc(d.template)} (${esc(d.category)})`)));
+        if ((it.review || []).length) {
+            parts.push(`<p class="text-warning"><b>${__("A revoir apres le nettoyage (plusieurs modeles sans categorie : ERPNext prendra le premier)")}</b></p>`
+                + list(it.review.map((r) => `${esc(r.parent)} : ${esc(r.templates.join(", "))}`)));
+        }
+        parts.push(`<p><b>${__("Brouillons")}</b></p>` + (list((p.drafts || []).map((d) => `${esc(d.doctype)} : ${d.count}`)) || `<p>${__("Aucun")}</p>`));
+        if ((p.submitted || []).length) {
+            parts.push(`<p class="text-muted">${__("Documents valides, gardes tels quels (sans effet)")} : ${esc(p.submitted.map((d) => d.doctype + " " + d.count).join(", "))}</p>`);
+        }
+        if ((p.tax_rules || []).length) {
+            parts.push(`<p class="text-warning"><b>${__("Regles de taxe a revoir a la main (non modifiees)")}</b></p>`
+                + list(p.tax_rules.map((r) => `${esc(r.name)} (${esc(r.tax_category)})`)));
+        }
+        return parts.join("");
+    };
+    const legacy_options = (p) => (p.legacy_fields || []).map((f) => ({
+        label: `${esc(f.dt)} · ${esc(f.label || f.fieldname)} (${esc(f.fieldname)}, ${esc(f.fieldtype)}) — ${f.filled} ${__("valeur(s)")}${f.target ? " → " + esc(f.target) : ""}`,
+        value: f.name, checked: 1,
+    }));
+    frappe.call({ method: M + "tax_category_cleanup_preview", freeze: true }).then((r) => {
+        const p = r.message || {};
+        const cats = (p.categories || []).map((c) => ({ label: esc(c.name) + (c.disabled ? " (" + __("desactivee") + ")" : ""),
+            value: c.name, checked: (p.selected || []).includes(c.name) ? 1 : 0 }));
+        const d = new frappe.ui.Dialog({
+            title: __("Nettoyer les categories de taxe"), size: "extra-large",
+            fields: [
+                { fieldtype: "HTML", fieldname: "intro", options: `<p>${__("Les categories de taxe ne servent plus au SFE ; dans ERPNext, elles ecartent sans message le modele de taxe d'un article. Les factures validees ne sont pas modifiees ; les categories sont desactivees, pas supprimees.")}</p>` },
+                { fieldtype: "MultiCheck", fieldname: "categories", label: __("Categories a retirer"), options: cats, columns: 4 },
+                { fieldtype: "Link", fieldname: "main_category", label: __("Categorie principale"), options: "Tax Category", default: p.main_category },
+                { fieldtype: "Button", fieldname: "refresh", label: __("Actualiser l'apercu") },
+                { fieldtype: "HTML", fieldname: "preview" },
+                { fieldtype: "MultiCheck", fieldname: "legacy_fields", label: __("Champs des premieres versions a retirer (les donnees sont reprises dans le champ actuel s'il est vide ; les colonnes restent en base)"), options: legacy_options(p), columns: 1 },
+            ],
+            primary_action_label: __("Appliquer"),
+            primary_action(values) {
+                frappe.confirm(__("Appliquer le nettoyage ? Les fiches listees sont modifiees ; l'operation est journalisee."), () => {
+                    frappe.call({ method: M + "tax_category_cleanup_apply", freeze: true, freeze_message: __("Nettoyage..."),
+                        args: { categories: JSON.stringify(values.categories || []), main_category: values.main_category || "",
+                                legacy_fields: JSON.stringify(values.legacy_fields || []) } }).then((res) => {
+                        d.hide();
+                        frappe.msgprint({ title: __("Nettoyage termine"), indicator: "green", message: esc((res.message || {}).summary || "") });
+                    });
+                });
+            },
+        });
+        d.fields_dict.preview.$wrapper.html(render(p));
+        d.fields_dict.refresh.$input.on("click", () => {
+            frappe.call({ method: M + "tax_category_cleanup_preview", freeze: true,
+                args: { categories: JSON.stringify(d.get_value("categories") || []), main_category: d.get_value("main_category") || "" } })
+                .then((res) => d.fields_dict.preview.$wrapper.html(render(res.message || {})));
+        });
+        if (!(p.legacy_fields || []).length) d.set_df_property("legacy_fields", "hidden", 1);
+        d.show();
+    });
+}
+
+// "Creer les modeles par groupe": one item tax template per DGI group, the sales templates HT / TTC and the
+// Tax Group Mapping rows; nothing existing is replaced (edef.tax_setup).
+function dgi_group_templates(frm) {
+    const esc = frappe.utils.escape_html;
+    const M = "dgi_compliance.edef.tax_setup.";
+    const LABELS = { creer: __("a creer"), relier: __("existe, sera relie"), existe: __("deja relie"), conflit: __("existe, relie a un autre groupe : non modifie") };
+    const render = (p) => {
+        const rows = (p.groups || []).map((g) => `<tr><td>${esc(g.group)}</td><td>${esc(g.template)}</td><td>${g.rate} %</td><td>${esc(LABELS[g.action] || g.action)}${g.other_group ? " (" + esc(g.other_group) + ")" : ""}</td></tr>`).join("")
+            + (p.sales || []).map((s) => `<tr><td>B</td><td>${esc(s.template)}</td><td>16 %${s.included ? " " + __("incluse") : ""}</td><td>${esc(LABELS[s.action] || s.action)}</td></tr>`).join("");
+        return `<p>${__("Compte de TVA")} : <b>${esc(p.vat_account || __("introuvable"))}</b></p>
+            <table class="table table-bordered table-condensed"><thead><tr><th>${__("Groupe")}</th><th>${__("Modele")}</th><th>${__("Taux")}</th><th>${__("Action")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    };
+    const d = new frappe.ui.Dialog({
+        title: __("Creer les modeles de taxe par groupe DGI"), size: "large",
+        fields: [
+            { fieldtype: "Link", fieldname: "company", label: __("Societe"), options: "Company", reqd: 1, default: frappe.defaults.get_user_default("Company") },
+            { fieldtype: "Link", fieldname: "vat_account", label: __("Compte de TVA (vide : celui des VAT Accounts)"), options: "Account",
+              get_query: () => ({ filters: { company: d.get_value("company"), is_group: 0 } }) },
+            { fieldtype: "Check", fieldname: "sales_templates", label: __("Creer aussi les modeles de taxes de vente TVA 16 % HT et TTC"), default: 1 },
+            { fieldtype: "Button", fieldname: "preview_btn", label: __("Apercu") },
+            { fieldtype: "HTML", fieldname: "preview" },
+        ],
+        primary_action_label: __("Creer"),
+        primary_action(values) {
+            frappe.call({ method: M + "group_templates_create", args: values, freeze: true, freeze_message: __("Creation...") }).then((r) => {
+                const m = r.message || {};
+                d.hide();
+                frappe.msgprint({ title: __("Modeles par groupe"), indicator: "green",
+                    message: __("{0} modele(s) cree(s), {1} correspondance(s) ajoutee(s) dans Tax Group Mapping.", [(m.created || []).length, (m.mapped || []).length]) });
+                frm.reload_doc();
+            });
+        },
+    });
+    const preview = () => {
+        if (!d.get_value("company")) return;
+        frappe.call({ method: M + "group_templates_preview", args: d.get_values(true) }).then((r) => d.fields_dict.preview.$wrapper.html(render(r.message || {})));
+    };
+    d.fields_dict.preview_btn.$input.on("click", preview);
+    d.show();
+    preview();
+}

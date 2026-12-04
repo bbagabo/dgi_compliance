@@ -7,12 +7,13 @@ Every rule lives in a user-editable DocType, so nothing here is hard-coded:
   * Matrix D  -> DGI Validation Matrix (Item Type x Tax Group)
   * Matrix E  -> DGI Validation Matrix (Prepayment/Invoice Type x Item Type)
   * Matrix F  -> DGI Validation Matrix (Credit Nature x Item Type)
+  * Matrix H  -> DGI Validation Matrix (Invoice Type x Tax Group)
   * Matrix G  -> DGI Customer Type Mapping (native ERPNext Customer Type -> allowed DGI type)
   * Invoice-type context rules (FV/EV default, FT/ET prepayment, FA/EA credit notes)
 
 The engine is wired into the Sales Invoice `validate` event. It blocks invalid combinations
 (unless an authorised user ticks the override) and always records what happened in the audit log.
-It never touches ERPNext core DocTypes. The LOC/FOR VAT group has been removed in v3.0.
+It never touches ERPNext core DocTypes.
 """
 import frappe
 from frappe import _
@@ -20,7 +21,7 @@ from frappe.utils import flt
 
 from dgi_compliance.dgi_compliance.doctype.dgi_compliance_settings.dgi_compliance_settings import get_settings
 from dgi_compliance.dgi_compliance.doctype.dgi_validation_matrix.dgi_validation_matrix import (
-    MATRIX_D, MATRIX_E, MATRIX_F,
+    MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_H,
 )
 
 WILDCARDS = {None, "", "Any", "All"}
@@ -76,7 +77,10 @@ def _decide(matrix_type, dims, label):
     if not rule or (rule.get("status") or "Allow") == "Allow":
         return None
     dim_txt = ", ".join(f"{k}={v}" for k, v in dims.items() if v not in (None, ""))
-    msg = rule.get("message") or _("{0}: combinaison interdite ({1}).").format(label, dim_txt)
+    if rule.get("message"):
+        msg = "{0} : {1}".format(label, rule.get("message"))
+    else:
+        msg = _("{0}: combinaison interdite ({1}).").format(label, dim_txt)
     return {"matrix": label, "enforcement": rule.get("enforcement") or "Block",
             "message": msg, "rule": rule.get("name")}
 
@@ -220,9 +224,6 @@ def evaluate_invoice_type_context(doc, settings=None):
     # Export flag must be consistent with E* / F* family.
     if is_export and it not in EXPORT_TYPES:
         block(_("'Facture a l'exportation' cochee mais le type {0} n'est pas un type export (EV/ET/EA).").format(it))
-    if (not is_export) and it in EXPORT_TYPES and not doc.get("dgi_invoice_type"):
-        # Only enforce when the type was auto-derived; explicit export types are allowed.
-        pass
 
     return violations
 
@@ -306,7 +307,7 @@ def evaluate_point_of_sale(doc):
 
 
 # --------------------------------------------------------------------------- #
-# v5.0.0 - legal controls (not overridable)
+# Legal controls (not overridable)
 # --------------------------------------------------------------------------- #
 
 def _hard(matrix, msg, rule=None):
@@ -390,6 +391,48 @@ def evaluate_credit_note(doc, settings=None):
     return out
 
 
+def legal_controls(doc, settings=None):
+    """Controls that no override and no matrix mode can switch off."""
+    settings = settings or get_settings()
+    from dgi_compliance.edef.tax_lines import evaluate_item_tax_templates
+    return (evaluate_line_amounts(doc) + evaluate_exemption_reference(doc, settings)
+            + evaluate_credit_note(doc, settings) + evaluate_item_tax_templates(doc, settings))
+
+
+# --------------------------------------------------------------------------- #
+# Coherence of the tax groups (B3: group D, B5: group N)
+# --------------------------------------------------------------------------- #
+
+def evaluate_group_coherence(doc, settings=None):
+    """Group D (regime derogatoire) outside an AO client, and TVA specifique (N) without a regulated sale (M).
+
+    Both are warnings by default (overridable): group D may be granted to other clients by a specific
+    decision, and the N and M lines of a regulated sale may be split on purpose. A credit note linked to its
+    original invoice repeats its lines and is not checked again."""
+    settings = settings or get_settings()
+    if doc.get("is_return") and doc.get("return_against"):
+        return []
+    groups = {}
+    for it in (doc.get("items") or []):
+        groups.setdefault(resolve_tax_group(it, settings, doc), []).append(it.get("idx"))
+    out = []
+    if "D" in groups and resolve_customer_dgi_type(doc, settings) != "AO":
+        action = getattr(settings, "group_d_non_ao_action", None) or "Avertir"
+        out.append({
+            "matrix": "Groupe D", "enforcement": "Block" if action == "Bloquer" else "Warn", "rule": "D",
+            "message": _("Ligne(s) #{0} en groupe D (regime derogatoire) pour un client de type {1} : ce groupe "
+                         "vise les clients AO (ambassades et organisations internationales). Verifiez le modele de "
+                         "taxe de la ligne ou le type de client DGI.").format(
+                ", #".join(str(i) for i in groups["D"]), resolve_customer_dgi_type(doc, settings) or "?")})
+    if "N" in groups and "M" not in groups:
+        out.append({
+            "matrix": "Groupe N", "enforcement": "Warn", "rule": "N",
+            "message": _("Ligne(s) #{0} en groupe N (TVA specifique) sans ligne en groupe M (vente reglementee) sur "
+                         "la facture : la TVA specifique accompagne la vente reglementee qu'elle taxe.").format(
+                ", #".join(str(i) for i in groups["N"]))})
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Main entry point
 # --------------------------------------------------------------------------- #
@@ -413,7 +456,7 @@ def collect_violations(doc, settings=None):
     # Invoice-type context coherence (FV/EV/FT/ET/FA/EA)
     violations.extend(evaluate_invoice_type_context(doc, settings))
 
-    # Matrices D, E, F - per line
+    # Matrices D, E, F, H - per line
     for it in (doc.get("items") or []):
         item_type = resolve_item_type(it.get("item_code"))
         tax_group = resolve_tax_group(it, settings, doc)
@@ -435,10 +478,16 @@ def collect_violations(doc, settings=None):
             if vf:
                 violations.append(vf)
 
-    # v5.0.0 legal controls
-    violations.extend(evaluate_line_amounts(doc))
-    violations.extend(evaluate_exemption_reference(doc, settings))
-    violations.extend(evaluate_credit_note(doc, settings))
+        vh = _decide(MATRIX_H, {"invoice_type": invoice_type, "tax_group": tax_group},
+                     _("Matrice H ligne {0} (Type de facture/Groupe)").format(line))
+        if vh:
+            violations.append(vh)
+
+    # Coherence of the groups between the lines and with the client (B3, B5)
+    violations.extend(evaluate_group_coherence(doc, settings))
+
+    # Legal controls (never overridable)
+    violations.extend(legal_controls(doc, settings))
 
     # Matrix A, B, G
     violations.extend(evaluate_point_of_sale(doc))
@@ -454,8 +503,7 @@ def validate_sales_invoice(doc, method=None):
         return
     mode = (getattr(settings, "validation_enforcement", None) or "Enforce")
     if mode == "Off":
-        violations = (evaluate_line_amounts(doc) + evaluate_exemption_reference(doc, settings)
-                      + evaluate_credit_note(doc, settings))
+        violations = legal_controls(doc, settings)
     else:
         violations = collect_violations(doc, settings)
     if not violations:

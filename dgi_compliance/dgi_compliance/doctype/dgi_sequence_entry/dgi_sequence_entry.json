@@ -10,7 +10,7 @@
  "sort_order": "DESC",
  "title_field": "reference",
  "search_fields": "sales_invoice,dgi_device,code_def",
- "description": "Registre des references sequentielles (Ref. PDV), ajout seul (v5.4.0) : une ligne par facture normalisee, avec l'equipement DGI (NIM / NID) et ses compteurs DEF. La cle primaire est la reference elle-meme et la facture est unique : aucun doublon possible, meme en cas d'acces concurrent.",
+ "description": "Registre des references sequentielles (Ref. PDV), ajout seul : une ligne par facture normalisee, avec l'equipement DGI (NIM / NID) et ses compteurs DEF. La cle primaire est la reference elle-meme et la facture est unique : aucun doublon possible, meme en cas d'acces concurrent.",
  "fields": [
   {
    "fieldname": "reference",

@@ -221,7 +221,7 @@
    "fieldtype": "Int",
    "label": "Transactions en attente d'envoi a la DGI",
    "read_only": 1,
-   "description": "C2h : DC - EC (v5.3.2). Une passerelle plus ancienne envoie DC seul."
+   "description": "C2h : DC - EC. Une passerelle d'une version anterieure envoie DC seul."
   },
   {
    "fieldname": "sync_alert",

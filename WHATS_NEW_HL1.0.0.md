@@ -1,7 +1,7 @@
 # DGI Compliance HL v1.0.0 - Version présentée à l'homologation
 
 24 novembre 2026. Première version de la numérotation HL : **HL v1.0.0 = ancienne 5.5.2**, sans changement
-fonctionnel par rapport à la 5.5.2 (`WHATS_NEW_5.5.2.md`).
+fonctionnel par rapport à la 5.5.2 (`docs/historique/WHATS_NEW_5.5.2.md`).
 
 ## Un seul numéro pour le SFE
 

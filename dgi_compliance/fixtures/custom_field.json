@@ -104,7 +104,7 @@
   "insert_after": "dgi_validation_override",
   "label": "DGI - Commentaires normalises (A-H)",
   "collapsible": 1,
-  "description": "8 lignes de commentaires optionnelles transmises a la DGI dans le payload e-MCF (champs cmta a cmth du protocole v1.3) et affichees sur la facture normalisee."
+  "description": "8 lignes de commentaires optionnelles transmises a la DGI dans le payload e-MCF (champs cmta a cmth du protocole e-MCF) et affichees sur la facture normalisee."
  },
  {
   "doctype": "Custom Field",
@@ -261,7 +261,7 @@
   "print_hide": 1,
   "search_index": 1,
   "in_standard_filter": 1,
-  "description": "Attribuee par le SFE quand la DGI renvoie les elements de securite : [code]-[annee]-[numero], serie ininterrompue par point de vente fiscal et par annee (v5.4.0). Le numero de facture reste la reference principale."
+  "description": "Attribuee par le SFE quand la DGI renvoie les elements de securite : [code]-[annee]-[numero], serie ininterrompue par point de vente fiscal et par annee. Le numero de facture reste la reference principale."
  },
  {
   "doctype": "Custom Field",
@@ -655,5 +655,37 @@
   "module": "DGI Compliance",
   "options": "DGI Point of Sale",
   "description": "Un entrepot de groupe vaut pour ses sous-entrepots. Modifiable par DGI Fiscal Manager ou System Manager."
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Sales Invoice Item-dgi_line_tax_group",
+  "dt": "Sales Invoice Item",
+  "fieldname": "dgi_line_tax_group",
+  "label": "Groupe DGI",
+  "fieldtype": "Data",
+  "insert_after": "dgi_specific_tax",
+  "read_only": 1,
+  "no_copy": 1,
+  "in_list_view": 1,
+  "columns": 1,
+  "print_hide": 1,
+  "length": 2,
+  "description": "Groupe de taxation transmis a la DGI pour cette ligne, calcule a l'enregistrement d'apres le modele de taxe (Tax Group Mapping). Vide : aucun groupe trouve, la normalisation sera refusee.",
+  "module": "DGI Compliance"
+ },
+ {
+  "doctype": "Custom Field",
+  "name": "Sales Invoice-custom_dgi_client_snapshot",
+  "dt": "Sales Invoice",
+  "fieldname": "custom_dgi_client_snapshot",
+  "label": "Donnees client figees a la normalisation",
+  "fieldtype": "Long Text",
+  "insert_after": "custom_dgi_response",
+  "read_only": 1,
+  "allow_on_submit": 1,
+  "no_copy": 1,
+  "hidden": 1,
+  "print_hide": 1,
+  "module": "DGI Compliance"
  }
 ]

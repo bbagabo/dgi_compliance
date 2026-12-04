@@ -37,7 +37,7 @@
    "label": "Tax Rate (%) [Obsolete]",
    "fieldtype": "Float",
    "columns": 1,
-   "description": "OBSOLETE: conserve pour compatibilite (ancienne resolution par taux). N'est plus utilise par la resolution v3.5."
+   "description": "OBSOLETE: conserve pour compatibilite (ancienne resolution par taux). N'est plus utilise pour trouver le groupe."
   },
   {
    "fieldname": "edef_tax_group",

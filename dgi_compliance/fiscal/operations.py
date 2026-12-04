@@ -315,6 +315,11 @@ def operator_user(op) -> str | None:
     return None
 
 
+def _client_snapshot(invoice):
+    from dgi_compliance.edef.invoice_print import client_snapshot_json
+    return client_snapshot_json(frappe.get_doc("Sales Invoice", invoice))
+
+
 def apply_to_invoice(op, data):
     from dgi_compliance.edef.audit import log_exchange
     from dgi_compliance.edef.qr import make_qr_data_uri
@@ -339,6 +344,7 @@ def apply_to_invoice(op, data):
         "custom_dgi_operation": op.name,
         "custom_dgi_response": json.dumps({"channel": CHANNEL_MCF, "operation": op.name, "request": payload,
                                            "result": data}, ensure_ascii=False, default=str),
+        "custom_dgi_client_snapshot": _client_snapshot(op.sales_invoice),
     }, update_modified=False)
     log_exchange("mcf-normalize", {"operation": op.name, "gateway": op.gateway}, data,
                  reference_invoice=op.sales_invoice)

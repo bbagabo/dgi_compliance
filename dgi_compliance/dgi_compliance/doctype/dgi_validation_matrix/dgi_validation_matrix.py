@@ -9,7 +9,9 @@ MATRIX_C_REMOVED = ("C - Invoice Type / Pays (adresse client)", "C - Invoice Typ
 MATRIX_D = "D - Item Type / Tax Group"
 MATRIX_E = "E - Prepayment / Item Type"
 MATRIX_F = "F - Credit Nature / Item Type"
-MATRIX_TYPES = (MATRIX_D, MATRIX_E, MATRIX_F)
+# HL v1.1.0: invoice type x tax group (group E reserved to export invoices EV/ET/EA, and the reverse).
+MATRIX_H = "H - Invoice Type / Tax Group"
+MATRIX_TYPES = (MATRIX_D, MATRIX_E, MATRIX_F, MATRIX_H)
 
 
 class DGIValidationMatrix(Document):

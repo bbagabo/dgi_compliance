@@ -210,8 +210,34 @@ def seed_customer_type_mapping(force: bool = False) -> dict:
 # so user customisations are never overwritten on migrate.
 # --------------------------------------------------------------------------- #
 
-# Matrix D baseline: permissive (All/Any -> Allow). Replace with the official DGI grid as needed.
-MATRIX_D_ROWS = [("All", "Any", "Allow")]
+# Matrix D: DGI table "Types d'article" (FACNO groupes de taxation v2.0). (item_type, tax_group, status, message)
+# BIE and SER in any group but L and N; TAX only in L (prelevements sur ventes) and N (TVA specifique).
+# The same rule is also checked by the SFE before every normalization (edef.calc.item_type_group_error).
+_MSG_TAX_ONLY = "les groupes L et N n'acceptent que des articles de type TAX (tableau DGI 'Types d'article')."
+_MSG_TAX_LN = "un article de type TAX n'est admis qu'en groupe L ou N (tableau DGI 'Types d'article')."
+MATRIX_D_ROWS = [
+    ("BIE", "Any", "Allow", None), ("SER", "Any", "Allow", None),
+    ("BIE", "L", "Blocked", _MSG_TAX_ONLY), ("BIE", "N", "Blocked", _MSG_TAX_ONLY),
+    ("SER", "L", "Blocked", _MSG_TAX_ONLY), ("SER", "N", "Blocked", _MSG_TAX_ONLY),
+    ("TAX", "Any", "Blocked", _MSG_TAX_LN), ("TAX", "L", "Allow", None), ("TAX", "N", "Allow", None),
+]
+# Shipped up to HL v1.0.0 (replaced by the DGI table above when still untouched).
+MATRIX_D_ROWS_V1 = [("All", "Any", "Allow")]
+
+# Matrix H: invoice type x tax group (invoice_type, tax_group, status, enforcement). The DGI texts give no explicit
+# rule: the grid follows from the definition of group E (exportation et operations assimilees). Installed
+# INACTIVE: an administrator activates the rows in DGI Validation Matrix once the grid is confirmed.
+_EXPORT_WARN = ("H", "I", "J", "L", "S")
+_EXPORT_REFUSED = ("A", "B", "C", "D", "F", "G", "K", "M", "N", "O", "P", "Q", "R")
+_MSG_E_LOCAL = "le groupe E (exportation) est reserve aux factures EV, ET et EA."
+_MSG_EXPORT_REFUSED = "groupe refuse sur une facture a l'exportation : utilisez le groupe E."
+_MSG_EXPORT_WARN = "groupe inhabituel sur une facture a l'exportation : verifiez la ligne."
+MATRIX_H_ROWS = (
+    [(t, "E", "Blocked", "Block", _MSG_E_LOCAL) for t in ("FV", "FT", "FA")]
+    + [(t, "E", "Allow", "Block", None) for t in ("EV", "ET", "EA")]
+    + [(t, g, "Blocked", "Warn", _MSG_EXPORT_WARN) for t in ("EV", "ET", "EA") for g in _EXPORT_WARN]
+    + [(t, g, "Blocked", "Block", _MSG_EXPORT_REFUSED) for t in ("EV", "ET", "EA") for g in _EXPORT_REFUSED]
+)
 
 # Matrix E: (invoice_type, item_type, status)
 # v5.5.2: a credit note (FA/EA) may carry TAX lines (groups L and N): it repeats the lines of the original
@@ -231,17 +257,36 @@ MATRIX_F_ROWS = [
 MATRIX_D = "D - Item Type / Tax Group"
 MATRIX_E = "E - Prepayment / Item Type"
 MATRIX_F = "F - Credit Nature / Item Type"
+MATRIX_H = "H - Invoice Type / Tax Group"
+
+
+def seed_matrix_d(active: int = 1) -> int:
+    n = 0
+    for itm, tg, status, msg in MATRIX_D_ROWS:
+        frappe.get_doc({"doctype": "DGI Validation Matrix", "matrix_type": MATRIX_D,
+                        "item_type": itm, "tax_group": tg, "status": status, "enforcement": "Block",
+                        "message": msg, "is_active": active}).insert(ignore_permissions=True)
+        n += 1
+    return n
+
+
+def seed_matrix_h() -> int:
+    """Matrix H rows, inactive. Insert-only: skipped once any matrix H row exists."""
+    if frappe.db.exists("DGI Validation Matrix", {"matrix_type": MATRIX_H}):
+        return 0
+    n = 0
+    for it, tg, status, enforcement, msg in MATRIX_H_ROWS:
+        frappe.get_doc({"doctype": "DGI Validation Matrix", "matrix_type": MATRIX_H,
+                        "invoice_type": it, "tax_group": tg, "status": status, "enforcement": enforcement,
+                        "message": msg, "is_active": 0}).insert(ignore_permissions=True)
+        n += 1
+    return n
 
 
 def seed_validation_matrix(force: bool = False) -> dict:
     if not force and frappe.db.count("DGI Validation Matrix") > 0:
         return {"skipped": True}
-    n = 0
-    for itm, tg, status in MATRIX_D_ROWS:
-        frappe.get_doc({"doctype": "DGI Validation Matrix", "matrix_type": MATRIX_D,
-                        "item_type": itm, "tax_group": tg,
-                        "status": status, "enforcement": "Block", "is_active": 1}).insert(ignore_permissions=True)
-        n += 1
+    n = seed_matrix_d()
     for it, itm, status in MATRIX_E_ROWS:
         frappe.get_doc({"doctype": "DGI Validation Matrix", "matrix_type": MATRIX_E,
                         "invoice_type": it, "item_type": itm,
@@ -252,6 +297,7 @@ def seed_validation_matrix(force: bool = False) -> dict:
                         "credit_nature": nat, "item_type": itm,
                         "status": status, "enforcement": "Block", "is_active": 1}).insert(ignore_permissions=True)
         n += 1
+    n += seed_matrix_h()
     frappe.db.commit()
     return {"seeded": n}
 
@@ -314,6 +360,22 @@ def set_default_print_format(print_format: str = DEFAULT_PRINT_FORMAT):
         return {"error": str(e)}
 
 
+def show_item_tax_template_column() -> bool:
+    """Item tax template shown as a column of the invoice lines (property setter, created once: an administrator
+    may remove it). Returns True when created."""
+    from frappe.custom.doctype.property_setter.property_setter import make_property_setter
+    if frappe.db.exists("Property Setter", {"doc_type": "Sales Invoice Item", "field_name": "item_tax_template",
+                                            "property": "in_list_view"}):
+        return False
+    make_property_setter("Sales Invoice Item", "item_tax_template", "in_list_view", 1, "Check",
+                         validate_fields_for_doctype=False)
+    if not frappe.db.exists("Property Setter", {"doc_type": "Sales Invoice Item", "field_name": "item_tax_template",
+                                                "property": "columns"}):
+        make_property_setter("Sales Invoice Item", "item_tax_template", "columns", 2, "Int",
+                             validate_fields_for_doctype=False)
+    return True
+
+
 def ensure_mcf_agent_role():
     """v4.0: role used by the local MCF agent's API user (idempotent)."""
     if not frappe.db.exists("Role", "DGI MCF Agent"):
@@ -329,6 +391,7 @@ def after_install():
     seed_validation_matrix()
     seed_currency_rules()
     set_default_print_format()
+    show_item_tax_template_column()
     # v5.4.2: reports X / Z without the rows at zero (a Check of a Single has no stored default)
     from dgi_compliance.patches.v5_4.rapports_par_pdv import execute as report_defaults
     report_defaults()

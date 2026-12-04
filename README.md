@@ -1,10 +1,10 @@
-# dgi_compliance — HL v1.0.0
+# dgi_compliance — HL v1.1.0
 
 ## Numérotation des versions (HL)
 
 Le SFE suit une numérotation propre depuis le dossier d'homologation : **HL v1.0.0 = ancienne 5.5.2**.
 Un seul numéro vaut pour tout le SFE homologué : application (`dgi_compliance`), passerelle (`dgi_gateway`)
-et poste navigateur (`web-1.0.0`).
+et poste navigateur (`web-1.1.0`).
 
 | Version | Contenu | Décision |
 |---|---|---|
@@ -12,8 +12,9 @@ et poste navigateur (`web-1.0.0`).
 | HL v1.**x**.0 | Changement important de fonctionnalité | Proposée, validée par le responsable du produit |
 | HL v**2**.0.0 | Changement majeur | Décidée par le responsable du produit seul |
 
-Étiquettes Git : `HLv1.0.0`, `HLv1.0.1`… Notes de version : `WHATS_NEW_HL<version>.md`. Les fichiers
-`WHATS_NEW_1.4.md` à `WHATS_NEW_5.5.2.md` sont l'historique de l'ancienne numérotation.
+Étiquettes Git : `HLv1.0.0`, `HLv1.1.0`… Notes de version : `WHATS_NEW_HL<version>.md`. Les notes de
+l'ancienne numérotation (`WHATS_NEW_1.4.md` à `WHATS_NEW_5.5.2.md`) et les guides de la v5.0.5 sont rangés dans
+`docs/historique/`.
 
 Application Frappe indépendante qui met ERPNext v16 en conformité avec la **facture normalisée**
 de la DGI (RDC), selon les **spécifications techniques v2** (octobre 2026). Elle normalise les factures de vente
@@ -31,14 +32,21 @@ Fonctions principales :
 - rapports **X, Z et A** (DocType *DGI Rapport Fiscal*) ;
 - mode MCF physique (USB) hérité de la v4 — hors périmètre de l'homologation HL1.
 
-Depuis la v5.1 (HL2) : MCF physique par poste navigateur ou passerelle, routage e-MCF / MCF avec secours.
-v5.4.0 : deux utilisateurs suffisent (rôle DGI Approbateur) et référence séquentielle par point de vente
-imprimée sous le numéro de facture (`WHATS_NEW_5.4.0.md`). v5.4.1 : revue de la passerelle, 16 anomalies
-corrigées (`WHATS_NEW_5.4.1.md`). v5.5.0 : spécifications techniques v2 de la DGI (octobre 2026) — groupes A à S,
-T à Z réservés, hors champ en groupe S, API e-MCF 2.0 (`trq`…`trz`), protocole MCF-SFE v2 (C1h et 33h avec `ST2`)
-(`WHATS_NEW_5.5.0.md`). v5.5.1 : spécifications v2 strictes (hors champ toujours en groupe S) et
-périmètre homologué de la Note de service n°01/220 (`WHATS_NEW_5.5.1.md`). v5.5.2 = **HL v1.0.0** : groupe N
-(TVA spécifique) compté en TVA partout, contrôle des types d'article (`WHATS_NEW_5.5.2.md`, `WHATS_NEW_HL1.0.0.md`).
+Historique : MCF physique par poste navigateur ou passerelle et routage e-MCF / MCF avec secours (5.1 à 5.3) ;
+deux utilisateurs et référence séquentielle par point de vente (5.4) ; spécifications techniques v2 de la DGI,
+groupes A à S, T à Z réservés, hors champ en groupe S (5.5) ; 5.5.2 = **HL v1.0.0**.
 
-Documents : `WHATS_NEW_HL1.0.0.md`, puis `WHATS_NEW_5.5.2.md` à `WHATS_NEW_5.0.0.md` (nouveautés),
-`GUIDE_DEPLOIEMENT_v5.0.5.md` (Frappe Cloud), `TESTS_v5.0.5.md` (rapport de tests). Historique : `WHATS_NEW_*.md`.
+**HL v1.1.0** (`WHATS_NEW_HL1.1.0.md`) :
+- matrice H *type de facture × groupe de taxation* (installée inactive) et matrice D préremplie avec le tableau
+  DGI « Types d'article » ;
+- facture à l'exportation : les lignes de biens et services prennent le modèle de taxe du groupe E ;
+- colonne **Groupe DGI** sur chaque ligne de facture ; modèle de taxe d'article visible dans la grille ;
+- refus d'une ligne dont ERPNext a écarté le modèle de taxe (catégorie de taxe, bornes de prix) et d'une facture
+  sans aucune taxe ; avertissements groupe D hors client AO et groupe N sans groupe M ;
+- outils **DGI › Nettoyer les catégories de taxe** (et champs des premières versions) et
+  **DGI › Créer les modèles par groupe** ;
+- données client figées à la normalisation ; contrôle du droit de lecture sur le contexte d'impression ;
+  avertissement si le Seller NIF diffère du NIF de la société.
+
+Documents : `WHATS_NEW_HL1.1.0.md`, `WHATS_NEW_HL1.0.0.md` ; déploiement : `INSTALL_FRAPPE_CLOUD.md`,
+`GUIDE_DEPLOIEMENT_GIT_FRAPPE.md` ; historique : `docs/historique/`.

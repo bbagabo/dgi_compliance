@@ -41,7 +41,7 @@
    "default": "ERPNext",
    "in_list_view": 1,
    "columns": 2,
-   "description": "Obsolete depuis v5.0.1: le taux transmis a la DGI est toujours le taux de change saisi sur la facture.",
+   "description": "Obsolete : le taux transmis a la DGI est toujours le taux de change saisi sur la facture.",
    "hidden": 1
   },
   {
@@ -53,7 +53,7 @@
    "columns": 2,
    "depends_on": "eval:doc.rate_source=='Manuel'",
    "hidden": 1,
-   "description": "Obsolete depuis v5.0.1: le taux transmis a la DGI est toujours le taux de change saisi sur la facture."
+   "description": "Obsolete : le taux transmis a la DGI est toujours le taux de change saisi sur la facture."
   },
   {
    "fieldname": "notes",

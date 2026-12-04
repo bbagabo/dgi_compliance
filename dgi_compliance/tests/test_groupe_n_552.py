@@ -64,12 +64,11 @@ class TestGroupeN(HL1Base):
             self.assertEqual(not any("Types d'article" in e for e in errors), ok, (itype, grp, errors))
         frappe.db.set_value("Item", "DGI-L-ACCISE", "dgi_item_type", "BIE")
         try:
-            si = fx.make_invoice("CLIENT PM SARL", [("DGI-B-LAIT", 1, 10000), ("DGI-L-ACCISE", 1, 500)])
-            with self.assertRaises(frappe.ValidationError):
-                si.submit()
-            si = reload(si)
-            self.assertEqual(si.docstatus, 0)
-            self.assertIn("Types d'article", si.custom_dgi_error or "")
+            # HL v1.1.0: matrix D carries the DGI table, the invoice is refused as soon as it is saved
+            with self.assertRaises(frappe.ValidationError) as ctx:
+                fx.make_invoice("CLIENT PM SARL", [("DGI-B-LAIT", 1, 10000), ("DGI-L-ACCISE", 1, 500)])
+            self.assertIn("Types d'article", str(ctx.exception))
+            self.assertIn("Matrice D", str(ctx.exception))
         finally:
             frappe.db.set_value("Item", "DGI-L-ACCISE", "dgi_item_type", "TAX")
             frappe.db.commit()
